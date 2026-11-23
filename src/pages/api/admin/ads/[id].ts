@@ -3,6 +3,7 @@ import { db } from "../../../../lib/db";
 import { cloudinary, destroyCloudinaryAsset } from "../../../../lib/cloudinary-server";
 import {
   invalidateAdSlotCache,
+  parseAdImagePublicId,
   validateAdFields,
   validateAdImageData,
 } from "../../../../lib/monetization";
@@ -146,50 +147,6 @@ export const PUT: APIRoute = async ({ params, request, locals }) => {
     return json({ error: "Internal Server Error" }, 500);
   }
 };
-
-/**
- * Extract a destroyable public_id from a Cloudinary delivery URL
- * (`.../{cloud}/image/upload/[v{version}/]blog/ads/{id}.{ext}`).
- * Returns null for non-Cloudinary or unparseable URLs so the caller can
- * skip the CDN destroy and still delete the row.
- */
-function parseAdImagePublicId(imageUrl: string): string | null {
-  try {
-    const url = new URL(imageUrl);
-    if (url.hostname !== "res.cloudinary.com") return null;
-
-    const segments = url.pathname.split("/").filter(Boolean);
-    if (
-      segments.length < 4 ||
-      segments[1] !== "image" ||
-      segments[2] !== "upload"
-    ) {
-      return null;
-    }
-
-    let rest = segments.slice(3);
-    if (rest.length > 1 && /^v\d+$/i.test(rest[0])) {
-      rest = rest.slice(1);
-    }
-    // Drop transformation components (they contain "," or "=");
-    // raw upload URLs stored by this route have none.
-    rest = rest.filter(
-      (segment) => !segment.includes(",") && !segment.includes("="),
-    );
-    if (rest.length === 0) return null;
-
-    const last = rest[rest.length - 1];
-    const dot = last.lastIndexOf(".");
-    if (dot > 0) {
-      rest[rest.length - 1] = last.slice(0, dot);
-    }
-
-    const publicId = rest.join("/");
-    return publicId || null;
-  } catch {
-    return null;
-  }
-}
 
 export const DELETE: APIRoute = async ({ params, locals }) => {
   if (!requireAdmin(locals)) {

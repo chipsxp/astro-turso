@@ -1,5 +1,13 @@
 ---
-import { getActiveAdsForSlot } from "../lib/monetization";
+import {
+  buildCloudinaryImageSrcset,
+  buildCloudinaryImageUrl,
+  resolveCloudName,
+} from "../lib/cloudinary";
+import {
+  getActiveAdsForSlot,
+  parseAdImagePublicId,
+} from "../lib/monetization";
 
 export interface Props {
   slotType: string;
@@ -23,6 +31,34 @@ const safeTargetUrl =
   ad?.target_url && ad.target_url.trim().startsWith("https://")
     ? ad.target_url
     : null;
+
+const cloudName = resolveCloudName();
+const adPublicId =
+  ad?.image_url && cloudName ? parseAdImagePublicId(ad.image_url) : null;
+const isSidebar = slotType === "dashboard_sidebar";
+const defaultWidth = isSidebar ? 320 : 800;
+
+const optimizedImageUrl =
+  ad?.image_url && adPublicId && cloudName
+    ? buildCloudinaryImageUrl({
+        cloudName,
+        publicId: adPublicId,
+        preset: "inline",
+        width: defaultWidth,
+      })
+    : (ad?.image_url ?? null);
+
+const optimizedImageSrcset =
+  adPublicId && cloudName
+    ? buildCloudinaryImageSrcset({
+        cloudName,
+        publicId: adPublicId,
+        preset: "inline",
+        widths: isSidebar ? [240, 320, 480] : [320, 480, 640, 800, 960],
+      })
+    : undefined;
+
+const imageSizes = isSidebar ? "240px" : "(max-width: 768px) 100vw, 800px";
 ---
 
 {
@@ -37,11 +73,14 @@ const safeTargetUrl =
         data-track-id={safeTargetUrl ? ad.id : undefined}
         class="ad-link"
       >
-        {ad.image_url && (
+        {optimizedImageUrl && (
           <img
-            src={ad.image_url}
+            src={optimizedImageUrl}
+            srcset={optimizedImageSrcset}
+            sizes={optimizedImageSrcset ? imageSizes : undefined}
             alt={`Ad by ${ad.business_name}`}
             loading="lazy"
+            decoding="async"
             class="ad-image"
           />
         )}

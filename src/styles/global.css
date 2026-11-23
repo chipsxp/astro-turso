@@ -348,6 +348,16 @@ img {
   color: var(--text-muted);
 }
 
+.site-footer__copy--credit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.site-footer__logo {
+  flex-shrink: 0;
+}
+
 .site-footer__nav {
   display: flex;
   align-items: center;

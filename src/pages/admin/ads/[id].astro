@@ -1,6 +1,8 @@
 ---
 import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { buildCloudinaryImageUrl, resolveCloudName } from "../../../lib/cloudinary";
 import { db } from "../../../lib/db";
+import { parseAdImagePublicId } from "../../../lib/monetization";
 
 if (Astro.locals.user?.role !== "admin") {
   return Astro.redirect("/admin/ads");
@@ -29,6 +31,19 @@ const ad = {
   coupon_code: row.coupon_code ? String(row.coupon_code) : "",
   slot_type: String(row.slot_type ?? ""),
 };
+
+const cloudName = resolveCloudName();
+const adPublicId =
+  ad.image_url && cloudName ? parseAdImagePublicId(ad.image_url) : null;
+const previewImageUrl =
+  ad.image_url && adPublicId && cloudName
+    ? buildCloudinaryImageUrl({
+        cloudName,
+        publicId: adPublicId,
+        preset: "inline",
+        width: 320,
+      })
+    : ad.image_url;
 
 const slots = [
   ["dashboard_sidebar", "Dashboard Sidebar"],
@@ -83,9 +98,9 @@ const slots = [
     <div class="form-group">
       <label for="image_file">Ad Image</label>
       {
-        ad.image_url && (
+        previewImageUrl && (
           <img
-            src={ad.image_url}
+            src={previewImageUrl}
             alt={`${ad.business_name} current ad`}
             style="max-width: 200px; max-height: 140px; display: block; margin-bottom: 0.5rem; border: 1px solid var(--border);"
           />

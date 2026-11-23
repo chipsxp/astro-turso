@@ -127,6 +127,50 @@ export function validateAdImageData(
   return null;
 }
 
+/**
+ * Extract a destroyable/transformable public_id from a Cloudinary delivery URL
+ * (`.../{cloud}/image/upload/[v{version}/]blog/ads/{id}.{ext}`).
+ * Returns null for non-Cloudinary or unparseable URLs so callers can fall back
+ * to the raw URL or skip CDN destroy safely.
+ */
+export function parseAdImagePublicId(imageUrl: string): string | null {
+  try {
+    const url = new URL(imageUrl);
+    if (url.hostname !== "res.cloudinary.com") return null;
+
+    const segments = url.pathname.split("/").filter(Boolean);
+    if (
+      segments.length < 4 ||
+      segments[1] !== "image" ||
+      segments[2] !== "upload"
+    ) {
+      return null;
+    }
+
+    let rest = segments.slice(3);
+    if (rest.length > 1 && /^v\d+$/i.test(rest[0])) {
+      rest = rest.slice(1);
+    }
+    // Drop transformation components (they contain "," or "=");
+    // raw upload URLs stored by the ad routes have none.
+    rest = rest.filter(
+      (segment) => !segment.includes(",") && !segment.includes("="),
+    );
+    if (rest.length === 0) return null;
+
+    const last = rest[rest.length - 1];
+    const dot = last.lastIndexOf(".");
+    if (dot > 0) {
+      rest[rest.length - 1] = last.slice(0, dot);
+    }
+
+    const publicId = rest.join("/");
+    return publicId || null;
+  } catch {
+    return null;
+  }
+}
+
 export interface AnalyticsEvent {
   id: number;
   event_type: string;
