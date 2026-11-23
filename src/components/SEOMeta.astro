@@ -39,6 +39,15 @@ const {
   siteName = "The Happy Feeling Scriptorium",
 } = Astro.props;
 
+const resolvedFbAppId =
+  (
+    fbAppId ??
+    (typeof process !== "undefined"
+      ? process.env.PUBLIC_FB_APP_ID
+      : undefined) ??
+    import.meta.env.PUBLIC_FB_APP_ID
+  )?.trim() || undefined;
+
 const fullTitle = title.includes(siteName) ? title : `${title} — ${siteName}`;
 ---
 
@@ -98,7 +107,7 @@ const fullTitle = title.includes(siteName) ? title : `${title} — ${siteName}`;
 }
 
 <!-- Facebook Insights (optional — only emitted when fb:app_id env var is set) -->
-{fbAppId && <meta property="fb:app_id" content={fbAppId} />}
+{resolvedFbAppId && <meta property="fb:app_id" content={resolvedFbAppId} />}
 
 <!-- Twitter / X Card -->
 <meta

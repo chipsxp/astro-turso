@@ -214,7 +214,9 @@ const ogImageAlt = socialImage?.alt_text ?? undefined;
 const ogImageWidth = socialImage?.width ?? undefined;
 const ogImageHeight = socialImage?.height ?? undefined;
 const tagNames = tags.map((t) => t.name);
-const fbAppId = import.meta.env.PUBLIC_FB_APP_ID || undefined;
+const fbAppId =
+  (process.env.PUBLIC_FB_APP_ID ?? import.meta.env.PUBLIC_FB_APP_ID)?.trim() ||
+  undefined;
 ---
 
 <BlogLayout
