@@ -31,7 +31,7 @@ const MAX_USER_CACHE_ENTRIES = 1_000;
 const BASE_CSP: Record<string, string> = {
   "default-src": "'self'",
   "img-src":
-    "'self' data: blob: https://res.cloudinary.com https://*.etsystatic.com https://www.paypalobjects.com",
+    "'self' data: blob: https://res.cloudinary.com https://*.etsystatic.com https://www.paypalobjects.com https://*.google-analytics.com https://www.googletagmanager.com",
   "font-src": "'self'",
   "connect-src": "'self'",
   "frame-src": "'none'",
@@ -59,14 +59,15 @@ const SHOP_CSP = buildCsp({
   "script-src": `'self' ${FOUC_HASH} https://www.paypal.com https://www.googletagmanager.com`,
   "style-src": "'self' 'unsafe-inline'",
   "connect-src":
-    "'self' https://www.paypal.com https://api.paypal.com https://api-m.paypal.com https://*.google-analytics.com https://*.analytics.google.com",
+    "'self' https://www.paypal.com https://api.paypal.com https://api-m.paypal.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
   "form-action": "'self' https://www.paypal.com",
 });
 
 const PUBLIC_CSP = buildCsp({
   "script-src": `'self' ${FOUC_HASH} https://www.googletagmanager.com`,
   "style-src": "'self' 'unsafe-inline'",
-  "connect-src": "'self' https://*.google-analytics.com https://*.analytics.google.com",
+  "connect-src":
+    "'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
   "form-action": "'self' https://www.paypal.com",
 });
 

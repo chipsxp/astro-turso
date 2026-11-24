@@ -43,6 +43,13 @@ const {
   tags,
   fbAppId,
 } = Astro.props;
+
+const gaMeasurementId =
+  (
+    (typeof process !== "undefined"
+      ? process.env.PUBLIC_GA_MEASUREMENT_ID
+      : undefined) ?? import.meta.env.PUBLIC_GA_MEASUREMENT_ID
+  )?.trim() || undefined;
 ---
 
 <!doctype html>
@@ -81,13 +88,13 @@ const {
     />
     <link rel="stylesheet" href="/fonts/fonts.css" />
     
-    {import.meta.env.PUBLIC_GA_MEASUREMENT_ID && (
+    {gaMeasurementId && (
       <>
         <script
           is:inline
           async
-          src={`https://www.googletagmanager.com/gtag/js?id=${import.meta.env.PUBLIC_GA_MEASUREMENT_ID}`}
-          data-ga-id={import.meta.env.PUBLIC_GA_MEASUREMENT_ID}
+          src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`}
+          data-ga-id={gaMeasurementId}
         ></script>
         <script>
           const gaLoader = document.querySelector<HTMLScriptElement>(
@@ -95,11 +102,19 @@ const {
           );
           const gaId = gaLoader?.dataset.gaId;
           if (gaId) {
-            const w = window as unknown as { dataLayer?: unknown[] };
+            const w = window as unknown as {
+              dataLayer?: IArguments[];
+              gtag?: (...args: unknown[]) => void;
+            };
             w.dataLayer = w.dataLayer || [];
-            function gtag(...args: unknown[]) {
-              w.dataLayer?.push(args);
+            function gtag(..._args: unknown[]) {
+              // CRITICAL: Google's gtag.js requires the raw `arguments` object
+              // (IArguments), NOT a rest-parameter Array (`...args`). Pushing a
+              // plain Array into dataLayer causes gtag.js to silently ignore hits.
+              // eslint-disable-next-line prefer-rest-params
+              w.dataLayer!.push(arguments);
             }
+            w.gtag = gtag;
             gtag("js", new Date());
             gtag("config", gaId);
           }
