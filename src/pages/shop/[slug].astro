@@ -120,6 +120,10 @@ const promoEndDate = posting.promo_end
   : null;
 
 const coverImage = images[0] ?? null;
+const priceLabelForShare =
+  salePrice != null && salePriceStr
+    ? `${salePriceStr} (${String(posting.promo_label ?? "Sale")})`
+    : (displayPrice ?? undefined);
 
 const galleryImages = images.map((img) => ({
   url: String(img.url ?? ""),
@@ -383,6 +387,9 @@ const galleryImages = images.map((img) => ({
         description={`${String(posting.title)} — available in The Scriptorium shop.`}
         image={coverImage ? String(coverImage.url) : undefined}
         tags={tags}
+        contentType="sale"
+        itemId={Number(posting.id)}
+        priceLabel={priceLabelForShare}
       />
     </div>
   </article>

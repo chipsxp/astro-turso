@@ -25,6 +25,7 @@ diagnostic/migration files.
 - `migrate-add-views.mjs` — adds view columns/tables (idempotent migration)
 - `migrate-users-status.mjs` — adds user `status` column (idempotent migration)
 - `migrate-users-shop-qr.mjs` — adds shop QR columns to `users` (idempotent migration)
+- `migrate-users-instagram.mjs` — adds Instagram OAuth columns (`ig_user_id`, `ig_username`, `ig_access_token`, `ig_token_expires_at`) to `users` (idempotent migration)
 - `migrate-sales-payment-links.mjs` — adds payment-link columns to `sales_postings` (idempotent migration)
 - `migrate-sales-qr.mjs` — adds QR columns to `sales_postings` (idempotent migration)
 - `migrate-sales-remove-etsy.mjs` — removes legacy Etsy columns (idempotent migration)

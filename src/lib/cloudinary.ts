@@ -1,5 +1,13 @@
 type CloudinaryImagePreset =
-  "hero" | "inline" | "thumb" | "panel" | "panel-tall" | "panel-wide" | "sales";
+  | "hero"
+  | "inline"
+  | "thumb"
+  | "panel"
+  | "panel-tall"
+  | "panel-wide"
+  | "sales"
+  | "ig-feed"
+  | "ig-story";
 
 type BuildCloudinaryImageUrlInput = {
   cloudName: string;
@@ -25,6 +33,8 @@ const PRESET_DIMENSIONS: Record<CloudinaryImagePreset, PresetDimensions> = {
   "panel-tall": { width: 400, height: 720 }, // 5:9 portrait — panel-01, panel-02, panel-04
   "panel-wide": { width: 800, height: 450 }, // 16:9 landscape — panel-03
   sales: { width: 800 }, // bare w_N scale (no c_ mode) — sales gallery images
+  "ig-feed": { width: 1080, height: 1350 }, // 4:5 portrait — Instagram Feed
+  "ig-story": { width: 1080, height: 1920 }, // 9:16 vertical — Instagram Story
 };
 
 function encodePublicId(publicId: string): string {
@@ -73,15 +83,20 @@ export function buildCloudinaryImageUrl({
   const resizeComponent =
     preset === "sales"
       ? `w_${targetWidth}`
-      : preset === "thumb" || preset === "panel-tall" || preset === "panel-wide"
-        ? `c_fill,g_auto,h_${scaledHeight ?? 240},w_${targetWidth}`
-        : `c_limit,w_${targetWidth}`;
+      : preset === "ig-feed" || preset === "ig-story"
+        ? `c_pad,b_rgb:0d0d12,h_${scaledHeight ?? 1350},w_${targetWidth}`
+        : preset === "thumb" || preset === "panel-tall" || preset === "panel-wide"
+          ? `c_fill,g_auto,h_${scaledHeight ?? 240},w_${targetWidth}`
+          : `c_limit,w_${targetWidth}`;
+
+  const formatComponent =
+    preset === "ig-feed" || preset === "ig-story" ? "f_jpg" : "f_auto";
 
   const transformations = [
     ...(preTransforms ?? []),
     resizeComponent,
     ...(postTransforms ?? []),
-    "f_auto",
+    formatComponent,
     "q_auto",
   ].join("/");
   const encodedPublicId = encodePublicId(trimmedPublicId);
@@ -161,4 +176,75 @@ export function resolveCloudName(): string {
   return (
     (fromServer ?? import.meta.env.PUBLIC_CLOUDINARY_CLOUD_NAME) ?? ""
   ).trim();
+}
+
+/**
+ * Extract `{ cloudName, publicId }` from any Cloudinary image delivery URL
+ * (raw or already transformed) and return an Instagram Graph API-compatible
+ * HTTPS JPEG URL (`f_jpg,q_auto`) sized for Feed (1080x1350) or Story (1080x1920).
+ */
+export function buildInstagramImageUrl(
+  imageUrl: string,
+  target: "feed" | "story",
+): string | null {
+  if (!imageUrl || typeof imageUrl !== "string") return null;
+  try {
+    const parsed = new URL(imageUrl.trim());
+    if (parsed.hostname !== "res.cloudinary.com") {
+      return parsed.protocol === "https:" ? parsed.toString() : null;
+    }
+
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    if (
+      segments.length < 4 ||
+      segments[1] !== "image" ||
+      segments[2] !== "upload"
+    ) {
+      return parsed.protocol === "https:" ? parsed.toString() : null;
+    }
+
+    const cloudName = resolveCloudName() || segments[0];
+    let rest = segments.slice(3);
+
+    // Strip leading transformation segments (contain commas, equals, or known flags)
+    // and optional version segment (v1234567890)
+    const knownTransformTokens = new Set([
+      "f_auto",
+      "f_jpg",
+      "f_png",
+      "f_webp",
+      "q_auto",
+      "fl_screenshot",
+    ]);
+    while (
+      rest.length > 1 &&
+      (rest[0].includes(",") ||
+        rest[0].includes("=") ||
+        knownTransformTokens.has(rest[0]) ||
+        /^(?:w|h|c|g|e|l|b|o|r|a|dpr|ar)_[a-z0-9_:.-]+$/i.test(rest[0]))
+    ) {
+      rest = rest.slice(1);
+    }
+    if (rest.length > 1 && /^v\d+$/i.test(rest[0])) {
+      rest = rest.slice(1);
+    }
+    if (rest.length === 0) return null;
+
+    const last = rest[rest.length - 1];
+    const dot = last.lastIndexOf(".");
+    if (dot > 0) {
+      rest[rest.length - 1] = last.slice(0, dot);
+    }
+
+    const publicId = rest.map((s) => decodeURIComponent(s)).join("/");
+    if (!cloudName || !publicId) return null;
+
+    return buildCloudinaryImageUrl({
+      cloudName,
+      publicId,
+      preset: target === "story" ? "ig-story" : "ig-feed",
+    });
+  } catch {
+    return null;
+  }
 }

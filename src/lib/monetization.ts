@@ -270,17 +270,26 @@ export async function logAnalyticsEvent(
 }
 
 /**
- * Calculates the gamification points/stats for a given user based on their shares and subsequent clicks.
+ * Calculates the gamification points/stats for a given user based on their shares
+ * across Articles (`shares` table) plus Sales & Events (`analytics_events` table).
  */
 export async function getUserGamificationStats(
   userId: number,
 ): Promise<{ totalShares: number; totalClicksGenerated: number }> {
-  // 1. Get total shares by this user
-  const sharesRs = await db.execute<{ count: number }>(
-    "SELECT COUNT(*) as count FROM shares WHERE user_id = ?",
-    [userId],
-  );
-  const totalShares = Number(sharesRs.rows[0]?.count || 0);
+  // 1. Get total shares by this user across Articles (shares) and Sales/Events (analytics_events)
+  const [sharesRs, eventSharesRs] = await Promise.all([
+    db.execute<{ count: number }>(
+      "SELECT COUNT(*) as count FROM shares WHERE user_id = ?",
+      [userId],
+    ),
+    db.execute<{ count: number }>(
+      "SELECT COUNT(*) as count FROM analytics_events WHERE user_id = ? AND event_type LIKE 'share_%'",
+      [userId],
+    ),
+  ]);
+  const totalShares =
+    Number(sharesRs.rows[0]?.count || 0) +
+    Number(eventSharesRs.rows[0]?.count || 0);
 
   // 2. We can estimate clicks generated. For now, we'll return 0 until we wire up link tracking to shares
   // If we track a share ID in the URL (e.g. ?ref=shareId), we could count it.
@@ -296,7 +305,8 @@ export interface TopSharer {
 }
 
 /**
- * Gets the user who generated the most shares in the current month.
+ * Gets the user who generated the most shares in the current month
+ * across Articles (`shares`) and Sales/Events (`analytics_events`).
  */
 export async function getTopSharerOfMonth(): Promise<TopSharer | null> {
   const rs = await db.execute<{
@@ -304,12 +314,17 @@ export async function getTopSharerOfMonth(): Promise<TopSharer | null> {
     email: string;
     share_count: number;
   }>(
-    `SELECT u.id, u.email, COUNT(s.id) as share_count 
-     FROM shares s 
-     JOIN users u ON s.user_id = u.id 
-     WHERE datetime(s.shared_at, 'unixepoch') >= datetime('now', 'start of month') 
-     GROUP BY u.id 
-     ORDER BY share_count DESC 
+    `SELECT u.id, u.email, COUNT(*) as share_count
+     FROM (
+       SELECT user_id, shared_at AS ts FROM shares
+       UNION ALL
+       SELECT user_id, created_at AS ts FROM analytics_events
+       WHERE user_id IS NOT NULL AND event_type LIKE 'share_%'
+     ) combined
+     JOIN users u ON combined.user_id = u.id
+     WHERE datetime(combined.ts, 'unixepoch') >= datetime('now', 'start of month')
+     GROUP BY u.id
+     ORDER BY share_count DESC
      LIMIT 1`,
   );
 

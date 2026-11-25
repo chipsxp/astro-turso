@@ -234,6 +234,11 @@ const description = event.description ?? `Event details for ${event.title}.`;
           event.featured_media_url,
           "hero",
         ) ?? undefined}
+        contentType="event"
+        itemId={event.id}
+        eventMetaLabel={[dateRangeLabel, timeRangeLabel, locationLabel]
+          .filter(Boolean)
+          .join(" · ")}
       />
     </div>
   </main>
