@@ -9,7 +9,8 @@ interface ImportMetaEnv {
   readonly CLOUDINARY_API_KEY: string;
   readonly CLOUDINARY_API_SECRET: string;
   readonly PUBLIC_CLOUDINARY_CLOUD_NAME: string;
-  readonly RESEND_API_KEY: string;
+  readonly CLOUDFLARE_ACCOUNT_ID: string;
+  readonly CLOUDFLARE_EMAIL_API_TOKEN: string;
   readonly CONTACT_TO_EMAIL: string;
   readonly CONTACT_FROM_EMAIL: string;
   // CDN — PUT-compatible storage (Bunny CDN, Cloudflare R2, etc.)

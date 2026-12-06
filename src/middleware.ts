@@ -31,7 +31,7 @@ const MAX_USER_CACHE_ENTRIES = 1_000;
 const BASE_CSP: Record<string, string> = {
   "default-src": "'self'",
   "img-src":
-    "'self' data: blob: https://res.cloudinary.com https://*.etsystatic.com https://www.paypalobjects.com https://*.google-analytics.com https://www.googletagmanager.com",
+    "'self' data: blob: https://res.cloudinary.com https://www.paypalobjects.com https://*.google-analytics.com https://www.googletagmanager.com",
   "font-src": "'self'",
   "connect-src": "'self'",
   "frame-src": "'none'",
@@ -70,6 +70,9 @@ const PUBLIC_CSP = buildCsp({
     "'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
   "form-action": "'self' https://www.paypal.com",
 });
+
+// Minimal CSP for non-image /api/* JSON endpoints to avoid sending a 580-char document policy
+const API_CSP = "default-src 'none'; frame-ancestors 'none'";
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = new URL(context.request.url);
@@ -190,9 +193,17 @@ function addSecurityHeaders(response: Response, pathname: string): Response {
   // and switch to enforced Content-Security-Policy with per-pathname split.
   // Admin pages will keep 'unsafe-inline' due to define:vars in [slug].astro.
   // Anchored regex avoids false matches: /admin-panel → not admin, /shopify → not shop
+  const isNonImageApi =
+    pathname.startsWith("/api/") && !pathname.startsWith("/api/inline-images/");
   const isAdmin = /^\/admin(?:\/|$)/.test(pathname);
   const isShop = /^\/shop(?:\/|$)/.test(pathname);
-  const csp = isAdmin ? ADMIN_CSP : isShop ? SHOP_CSP : PUBLIC_CSP;
+  const csp = isNonImageApi
+    ? API_CSP
+    : isAdmin
+      ? ADMIN_CSP
+      : isShop
+        ? SHOP_CSP
+        : PUBLIC_CSP;
   response.headers.set("Content-Security-Policy-Report-Only", csp);
 
   return response;

@@ -2,6 +2,11 @@ import type { APIRoute } from "astro";
 import bcrypt from "bcryptjs";
 import { db } from "../../../lib/db";
 import { json } from "../../../lib/api-response";
+import {
+  isEmailConfigured,
+  resolveContactToEmail,
+  sendTransactionalEmail,
+} from "../../../lib/email";
 import { createRateLimiter, getClientIp } from "../../../lib/rate-limit";
 
 // --- In-memory rate limiter: 5 registration attempts per IP per 60 minutes ---
@@ -90,29 +95,18 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   // --- Send admin notification email ---
-  const resendApiKey = import.meta.env.RESEND_API_KEY;
-  const toEmail =
-    import.meta.env.CONTACT_TO_EMAIL ?? "support@happyfeelingprints.com";
-  const fromEmail =
-    import.meta.env.CONTACT_FROM_EMAIL ?? "support@happyfeelingprints.com";
-
-  if (resendApiKey) {
-    try {
-      await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [toEmail],
-          subject: "New Author Registration Pending Approval",
-          text: `A new user has registered and is pending approval.\n\nEmail: ${email}\n\nPlease log in to the admin dashboard to approve or decline this account.`,
-        }),
-      });
-    } catch (err) {
-      console.error("[register] Failed to send admin notification email:", err);
+  if (isEmailConfigured()) {
+    const emailResult = await sendTransactionalEmail({
+      to: resolveContactToEmail(),
+      subject: "New Author Registration Pending Approval",
+      text: `A new user has registered and is pending approval.\n\nEmail: ${email}\n\nPlease log in to the admin dashboard to approve or decline this account.`,
+    });
+    if (!emailResult.ok) {
+      console.error(
+        "[register] Failed to send admin notification email:",
+        emailResult.status,
+        emailResult.detail,
+      );
     }
   }
 

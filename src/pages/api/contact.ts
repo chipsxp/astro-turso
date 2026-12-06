@@ -1,5 +1,10 @@
 import type { APIRoute } from "astro";
 import { json } from "../../lib/api-response";
+import {
+  isEmailConfigured,
+  resolveContactToEmail,
+  sendTransactionalEmail,
+} from "../../lib/email";
 import { createRateLimiter, getClientIp } from "../../lib/rate-limit";
 
 // --- In-memory rate limiter: 5 contact submissions per IP per 60 minutes ---
@@ -58,13 +63,7 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ error: "Message is too long" }, 400);
   }
 
-  const resendApiKey = import.meta.env.RESEND_API_KEY;
-  const toEmail =
-    import.meta.env.CONTACT_TO_EMAIL ?? "support@happyfeelingprints.com";
-  const fromEmail =
-    import.meta.env.CONTACT_FROM_EMAIL ?? "support@happyfeelingprints.com";
-
-  if (!resendApiKey) {
+  if (!isEmailConfigured()) {
     return json(
       {
         error:
@@ -74,40 +73,25 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendApiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [toEmail],
-        reply_to: email,
-        subject: `New Contact Form Message from ${name}`,
-        text: [
-          "New message from Contact Us form",
-          "",
-          `Name: ${name}`,
-          `Email: ${email}`,
-          "",
-          "Message:",
-          message,
-        ].join("\n"),
-      }),
-    });
+  const result = await sendTransactionalEmail({
+    to: resolveContactToEmail(),
+    replyTo: email,
+    subject: `New Contact Form Message from ${name}`,
+    text: [
+      "New message from Contact Us form",
+      "",
+      `Name: ${name}`,
+      `Email: ${email}`,
+      "",
+      "Message:",
+      message,
+    ].join("\n"),
+  });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      return json(
-        { error: "Unable to send message right now", detail: errorText },
-        502,
-      );
-    }
-
-    return json({ ok: true }, 200);
-  } catch {
+  if (!result.ok) {
+    console.error("[contact] Failed to send email:", result.status, result.detail);
     return json({ error: "Unable to send message right now" }, 502);
   }
+
+  return json({ ok: true }, 200);
 };

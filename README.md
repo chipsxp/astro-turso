@@ -62,7 +62,7 @@ Before you start, make sure you have:
 - npm
 - A Turso database
 - A Cloudinary account
-- A Resend account if you want the contact form to work
+- Cloudflare Email Sending enabled (Workers Paid plan) for transactional email delivery
 
 ## Installation
 
@@ -145,16 +145,19 @@ Where to get it: Cloudinary dashboard -> settings -> API keys / access keys
 `CLOUDINARY_API_SECRET`  
 Where to get it: Cloudinary dashboard -> settings -> API keys / access keys
 
-### Contact Form Email
+### Transactional Email (Cloudflare Email Sending)
 
-`RESEND_API_KEY`  
-Where to get it: Resend dashboard -> API Keys
+`CLOUDFLARE_ACCOUNT_ID`  
+Where to get it: Cloudflare dashboard -> overview / Workers & Pages -> Account ID
+
+`CLOUDFLARE_EMAIL_API_TOKEN`  
+Where to get it: Cloudflare dashboard -> API Tokens (Email Sending write permission)
 
 `CONTACT_TO_EMAIL`  
-The inbox that should receive contact form messages
+The inbox that should receive contact form and registration notification messages
 
 `CONTACT_FROM_EMAIL`  
-A sender address verified in Resend
+A sender address belonging to a domain onboarded in Cloudflare Email Sending
 
 ### Optional
 
@@ -192,7 +195,7 @@ At a high level:
 - Authentication uses an `auth_token` cookie with `HttpOnly`, `Secure`, and `SameSite=Strict`
 - Turso stores the application data
 - Cloudinary stores uploaded media files
-- Resend handles contact form delivery
+- Cloudflare Email Sending handles password reset, contact form, and registration alert delivery
 
 ## Security Notes For Developers
 
@@ -285,7 +288,7 @@ If you are new to Astro or full-stack content apps, start in this order:
 ## Notes
 
 - This project uses Astro server output, not a static-only export
-- The app expects real service credentials for Turso, Cloudinary, and Resend
+- The app expects real service credentials for Turso, Cloudinary, and Cloudflare Email Sending
 - HTTPS is mandatory in production for login to work correctly
 
 ---
